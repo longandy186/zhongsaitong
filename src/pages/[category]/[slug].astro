@@ -6,19 +6,20 @@ import { TYPE_STYLE, CATEGORY_LABEL, NEWS_KINDS, SOCIAL } from '../../data/site'
 import { itemSlug } from '../../lib/itemUrl';
 import { cleanSummary } from '../../lib/summary';
 import ArticleSchema from '../../components/ArticleSchema.astro';
-import { isVisible } from '../../lib/visible';
+import { isPublished, isArchived } from '../../lib/visible';
 
 export async function getStaticPaths() {
   const items = await getCollection('items');
-  // 只给「已发布且未过期」的条目生成页面：草稿已取消（抓取即 active），
-  // 过期的条目不再占 URL，也不会进 sitemap。
-  return items.filter((item) => isVisible(item)).map((item) => ({
+  // 详情页给所有「已发布」条目建页，**不看 expireAt**。
+  // 过期只是从列表撤下，URL 永久保留，避免收录变 404（2026-12-02 拍板）。
+  // status: expired 的废弃稿不建页 —— 那 5000+ 条从未上线过。
+  return items.filter((item) => isPublished(item)).map((item) => ({
     params: { category: item.data.category, slug: itemSlug(item.id) },
-    props: { item },
+    props: { item, archived: isArchived(item) },
   }));
 }
 
-const { item } = Astro.props;
+const { item, archived = false } = Astro.props;
 const { data } = item;
 const { Content } = await item.render();
 const desc = cleanSummary(item, 120);
@@ -64,6 +65,10 @@ function formatDate(d: Date): string {
       <span class="spacer"></span>
       <span class="meta-time">{formatDate(data.date)}</span>
     </div>
+
+    {archived && (
+      <p class="post-archived">📁 这是一篇归档文章，已从最新列表中撤下，仅保留原始链接可访问。</p>
+    )}
 
     <h1 class="post-title">{data.title}</h1>
 
@@ -132,6 +137,15 @@ function formatDate(d: Date): string {
   @media (min-width: 1024px) { .post-card { margin: 12px 0 0; padding: 28px; gap: 16px; } }
 
   .post-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .post-archived {
+    margin: 10px 0 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--sand, #F5F1EA);
+    color: #6B6257;
+    font-size: 13px;
+    line-height: 1.5;
+  }
   .meta-tag { color: #fff; font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 4px; }
   .meta-cat { font-size: 13px; color: var(--ink-2); font-weight: 500; }
   .meta-chip { font-size: 11px; background: #FAF8F5; color: var(--ink-2); border-radius: 4px; padding: 3px 8px; }
